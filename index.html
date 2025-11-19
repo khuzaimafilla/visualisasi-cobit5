@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PT PESTA PORA ABADI - Transformasi Digital & Governance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        header {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            padding: 0.5rem 0;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #007bff;
+            text-decoration: none;
+        }
+
+        .cta-header {
+            background: linear-gradient(135deg, #ff7f0e, #ff6b35);
+            color: white;
+            padding: 0.6rem 1.2rem;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: transform 0.3s ease;
+        }
+
+        .cta-header:hover {
+            transform: translateY(-1px);
+        }
+
+        /* Hero Section - KONTEN Latar Belakang DARI SINI */
+        .hero {
+            /* Ganti 'path/to/foto-gedung-anda.jpg' dengan URL foto gedung Anda */
+            background-image: url('bg.png'); 
+            background-size: cover;
+            background-position: center;
+            color: white;
+            padding: 100px 0 60px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* OVERLAY Biru/Translucent */
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            /* Gradient Biru Translucent sebagai overlay untuk efek estetik dan readability */
+            background: linear-gradient(135deg, rgba(0, 78, 153, 0.75) 0%, rgba(0, 47, 94, 0.85) 100%);
+            z-index: 0; /* Pastikan di bawah konten */
+        }
+        
+        /* Tambahkan efek grain / noise di atas overlay jika diinginkan (opsional) */
+        .hero::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.05"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>') repeat;
+            opacity: 0.1;
+            z-index: 1; /* Di atas overlay, di bawah konten */
+        }
+        /* Hero Section - KONTEN Latar Belakang SAMPAI SINI */
+
+        .hero-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            position: relative;
+            z-index: 2; /* Pastikan konten di atas overlay */
+        }
+
+        .hero h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            line-height: 1.3;
+        }
+
+        .hero p {
+            font-size: 0.8rem;
+            margin-bottom: 2.5rem;
+            opacity: 0.95;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            font-style: italic;
+        }
+
+        .visi-section {
+            background: rgba(255, 255, 255, 0.15); /* Lebih translucent */
+            backdrop-filter: blur(5px);
+            border-radius: 16px;
+            padding: 2rem;
+            margin: 2rem auto 0;
+            max-width: 700px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            font-weight: 500;
+        }
+
+        .visi-section h2 {
+            color: #ff7f0e;
+            font-size: 1.4rem;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        .visi-section p {
+            font-size: 1rem;
+            opacity: 1; /* Teks di dalam box harus jelas */
+            color: white; 
+        }
+
+        /* CTA */
+        .cta {
+            display: inline-block;
+            background: linear-gradient(135deg, #ff7f0e, #ff6b35);
+            color: white;
+            padding: 1rem 2.5rem;
+            border-radius: 30px;
+            text-decoration: none;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(255, 127, 14, 0.25);
+            margin-top: 1rem;
+        }
+
+        .cta:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(255, 127, 14, 0.35);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            nav {
+                padding: 0 1rem;
+            }
+            .hero h1 {
+                font-size: 1.8rem;
+            }
+            .hero-content {
+                padding: 0 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="#" class="logo">PT. PESTA PORA ABADI</a>
+            <a href="visualisasi.html" class="cta-header">Ke Visualisasi COBIT 2019</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Bersama PT. PESTA PORA ABADI</h1>
+            <p>Kami segenap kelompok Yuan membuat visualisasi dan melakukan analisa terhadap pemetaan Visi perusahaan ini sesuai dengan framework COBIT 5 2019. </p>
+
+            <div class="visi-section">
+                <h2>VISI PERUSAHAAN</h2>
+                <p>Menjadi brand retail F&B terbaik dan terbesar kebanggaan Indonesia dengan standar produk, pelayanan dan kebersihan bertaraf internasional.</p>
+            </div>
+
+            <a href="visualisasi.html" class="cta">Masuk ke Visualisasi COBIT 2019</a>
+        </div>
+    </section>
+
+    </body>
+</html>

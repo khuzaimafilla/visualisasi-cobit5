@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>TreeMap COBIT 2019</title> 
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: #f4f4f9;
+        }
+        #app-container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 20px auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
+            min-height: 80vh;
+        }
+        .header-section {
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #007bff;
+        }
+        /* Floating Mini-Map Styles */
+        #mini-map-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 150px;
+            height: 100px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 2px solid #007bff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            padding: 10px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #mini-map-svg {
+            width: 100%;
+            height: 100%;
+        }
+        .mini-segment {
+            stroke: #fff;
+            stroke-width: 0.5px;
+            transition: opacity 0.4s;
+        }
+        .map-title {
+            font-size: 0.9em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        /* Navigation and Grid Styles (Reused) */
+        #breadcrumb {
+            margin-bottom: 20px;
+            font-size: 1em;
+            color: #6c757d;
+        }
+        .breadcrumb-item {
+            cursor: pointer;
+            color: #007bff;
+            font-weight: 500;
+        }
+        .breadcrumb-item:hover {
+            text-decoration: underline;
+        }
+        .current-level {
+            font-weight: bold;
+            color: #333;
+        }
+        .node-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .node-button {
+            background-color: #e9f7ff;
+            border: 1px solid #cce5ff;
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+        }
+        .node-button:hover {
+            background-color: #cce5ff;
+            box-shadow: 0 4px 8px rgba(0, 123, 255, 0.2);
+            transform: translateY(-2px);
+        }
+        .level-EnterpriseGoal { border-left: 5px solid #ff7f0e; }
+        .level-AlignmentGoal { border-left: 5px solid #2ca02c; }
+        .level-GMO { border-left: 5px solid #d62728; }
+        .level-Practice { border-left: 5px solid #9467bd; }
+        #activity-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: space-between;
+        }
+        .activity-tile {
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            width: calc(33.33% - 10px);
+            box-sizing: border-box;
+            line-height: 1.4;
+            transition: background-color 0.2s;
+            margin-bottom: 10px;
+        }
+        .activity-tile strong {
+            display: block;
+            color: #333;
+            margin-bottom: 2px;
+            font-size: 1em;
+        }
+        .node-description {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+        .node-info {
+            font-weight: bold;
+            color: #007bff;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="mini-map-container">
+    <div class="map-title">Peta Navigasi COBIT</div>
+    <svg id="mini-map-svg"></svg>
+</div>
+
+<div id="app-container">
+    <div id="breadcrumb-area">
+        <div id="breadcrumb"></div>
+    </div>
+
+    <div id="content-area">
+        </div>
+</div>
+
+<script>
+    const dataUrl = 'data.json';
+    let rootNode;
+    let currentNode;
+
+    // Mini-Map constants
+    const MINI_MAP_SIZE = 250;
+    const MINI_ARC_WIDTH = 25; 
+    let miniMapPartition;
+    let miniMapPaths;
+
+    // --- Utility Functions for Mini-Map ---
+    function getColor(d) {
+        if (d.data.color) return d.data.color;
+        let current = d;
+        while(current && !current.data.color) {
+            current = current.parent;
+        }
+        return current ? current.data.color : '#ccc';
+    }
+    
+    // --- Mini-Map Initialization (Sunburst Logic) ---
+    function initMiniMap(data) {
+        const svg = d3.select('#mini-map-svg');
+        const radius = MINI_MAP_SIZE / 2;
+        
+        // 1. Calculate Value (Sum of leaf nodes = Activities)
+        const root = d3.hierarchy(data)
+            .sum(d => d.level === 'Activity' ? 1 : 0) 
+            .sort((a, b) => b.value - a.value); 
+        
+        // 2. Setup Partition Layout
+        miniMapPartition = d3.partition()
+            .size([2 * Math.PI, root.height + 1])(root); 
+
+        // 3. Define the arc generator
+        const arc = d3.arc()
+            .startAngle(d => d.x0)
+            .endAngle(d => d.x1)
+            .padAngle(0.005)
+            .innerRadius(d => d.y0 * MINI_ARC_WIDTH) 
+            .outerRadius(d => d.y1 * MINI_ARC_WIDTH - 0.5); 
+
+        svg.attr("viewBox", `${-radius} ${-radius} ${MINI_MAP_SIZE} ${MINI_MAP_SIZE}`);
+
+        // 4. Render Segments
+        miniMapPaths = svg.append("g")
+            .selectAll("path")
+            .data(miniMapPartition.descendants()) 
+            .join("path")
+            .attr("class", "mini-segment")
+            .attr("fill", d => getColor(d))
+            .attr("fill-opacity", 0.3) 
+            .attr("d", arc)
+            .on('click', (event, d) => goToNode(d)); // Enable click on minimap to navigate
+
+        // Initial highlight (Root Node) - This effectively calls updateMiniMap(root)
+        updateMiniMap(root); 
+    }
+    
+    // --- Mini-Map Update Function (Highlighting and Rotation) ---
+    function updateMiniMap(node) {
+        if (!miniMapPaths) return;
+
+        // 1. Reset opacity for all paths and set default low opacity
+        miniMapPaths.attr("fill-opacity", 0.2).attr("stroke-width", 0.5);
+
+        // 2. Highlight the ancestor chain and descendants
+        let current = node;
+        let activePath = [];
+        while (current) {
+            activePath.push(current);
+            current = current.parent;
+        }
+        
+        const descendants = node.descendants();
+        
+        // Highlight descendants and ancestors
+        miniMapPaths.filter(d => descendants.includes(d) || activePath.includes(d))
+            .transition().duration(400)
+            .attr("fill-opacity", d => activePath.includes(d) ? 0.8 : 0.5)
+            .attr("stroke-width", d => d === node ? 2 : 0.5);
+             
+        // 3. Animation (Rotation to center the current node)
+        const centerAngle = (node.x0 + node.x1) / 2;
+        const rotationAngleDegrees = 90 - (centerAngle * 180 / Math.PI);
+        
+        d3.select('#mini-map-svg').select('g')
+            .transition().duration(600)
+            .attr('transform', `rotate(${rotationAngleDegrees})`);
+    }
+
+    // --- Core Data Loading and Setup (AUTOLOAD FIX APPLIED) ---
+    d3.json(dataUrl).then(data => {
+        // 1. Build D3 hierarchy tree and ASSIGN UNIQUE IDS (Crucial Fix)
+        rootNode = d3.hierarchy(data);
+        let nodeIdCounter = 0;
+        rootNode.each(d => {
+            d.data.id = nodeIdCounter++; // Unique ID assigned to each node data object
+        });
+        
+        // 2. Initialize the Floating Mini-Map (AUTOLOAD)
+        initMiniMap(rootNode.data);
+        
+        // 3. Initialize currentNode and render the start page (AUTOLOAD)
+        currentNode = rootNode;
+        render(currentNode);
+    }).catch(err => {
+        console.error(err);
+        document.getElementById('content-area').innerHTML = '<p style="color:red; text-align:center;">Gagal memuat data.json. Pastikan file ada di folder yang sama.</p>';
+    });
+
+    // --- Navigation Handlers (FIXED to use ID/Node object) ---
+    function goToNode(identifier) {
+        let node;
+
+        if (typeof identifier === 'object' && identifier.hasOwnProperty('data')) {
+            // Case 1: Direct node object received (from NodeGrid/MiniMap click)
+            node = identifier;
+        } else {
+            // Case 2: ID received (from Breadcrumb click)
+            const id = parseInt(identifier);
+            node = rootNode.descendants().find(n => n.data.id === id); 
+        }
+
+        if (node) {
+            currentNode = node;
+            render(currentNode);
+            updateMiniMap(currentNode); // SYNCHRONIZATION GUARANTEED
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    function goBack() {
+        if (currentNode.parent) {
+            goToNode(currentNode.parent);
+        }
+    }
+
+    // --- Rendering Functions (Abbreviated for brevity) ---
+    function render(node) {
+        const contentArea = d3.select('#content-area');
+        contentArea.html(''); 
+        renderBreadcrumb(node);
+        renderHeader(node);
+
+        if (node.children) {
+            if (node.children.length > 0 && node.children[0].data.level === 'Activity') {
+                renderActivityList(node.children);
+            } else {
+                renderNodeGrid(node.children);
+            }
+        } else {
+             contentArea.append('p').text(`Level ${node.data.level} ini tidak memiliki sub-komponen lebih lanjut.`);
+        }
+    }
+    
+    function renderBreadcrumb(node) {
+        const breadcrumb = d3.select('#breadcrumb');
+        breadcrumb.html('');
+        
+        if (node.parent) {
+            breadcrumb.append('button')
+                .attr('onclick', 'goBack()')
+                .text('< Mundur')
+                .style('margin-right', '15px')
+                .style('padding', '8px 15px')
+                .style('border', '1px solid #007bff')
+                .style('background-color', '#fff')
+                .style('color', '#007bff')
+                .style('cursor', 'pointer')
+                .style('border-radius', '4px')
+                .on('mouseover', function() { d3.select(this).style('background-color', '#e9f7ff'); })
+                .on('mouseout', function() { d3.select(this).style('background-color', '#fff'); });
+        } else {
+            breadcrumb.append('span').text('');
+        }
+        
+        let current = node;
+        const ancestors = [];
+        while(current) {
+            ancestors.push(current);
+            current = current.parent;
+        }
+        ancestors.reverse();
+
+        const trail = ancestors.map((d, i) => {
+            if (i === ancestors.length - 1) {
+                return `<span class="current-level">${d.data.name} (${d.data.level})</span>`;
+            } else {
+                return `<span class="breadcrumb-item" onclick="goToNode(${d.data.id})">${d.data.name}</span> &gt; `;
+            }
+        }).join('');
+
+        breadcrumb.append('span').html(trail);
+    }
+    
+    function renderHeader(node) {
+        const contentArea = d3.select('#content-area');
+        const header = contentArea.append('div').attr('class', 'header-section');
+        header.append('h2').text(`${node.data.name} (${node.data.level})`);
+        header.append('p').text(node.data.deskripsi);
+        
+        if (node.children && node.children.length > 0) {
+            const nextLevel = node.children[0].data.level;
+            header.append('p').html(`Silakan pilih **${nextLevel}** berikut untuk melanjutkan:`);
+        }
+    }
+    
+    function renderNodeGrid(children) {
+        const contentArea = d3.select('#content-area');
+        const grid = contentArea.append('div').attr('class', 'node-grid');
+
+        children.forEach(child => {
+            const button = grid.append('div')
+                .attr('class', `node-button level-${child.data.level.replace(/\\s/g, '')}`)
+                .on('click', () => goToNode(child));
+
+            button.append('div')
+                .attr('class', 'node-info')
+                .text(`${child.data.name} (${child.data.level})`);
+            
+            const desc = child.data.deskripsi;
+            const truncatedDesc = desc.length > 150 ? desc.substring(0, 150) + '...' : desc;
+            
+            button.append('div')
+                .attr('class', 'node-description')
+                .text(truncatedDesc);
+        });
+    }
+
+    function renderActivityList(activities) {
+        const contentArea = d3.select('#content-area');
+        contentArea.append('h3').text(`Daftar Activities (${activities.length} total)`);
+        
+        const groups = d3.group(activities, d => d.parent.data.name);
+
+        groups.forEach((groupActivities, parentName) => {
+            const parentNode = groupActivities[0].parent;
+            
+            contentArea.append('h4')
+                .style('margin-top', '25px')
+                .style('color', '#333')
+                .text(`Practice: ${parentName}`);
+            
+            contentArea.append('p')
+                .style('font-size', '0.95em')
+                .style('margin-bottom', '15px')
+                .text(parentNode.data.deskripsi);
+
+            const activityGrid = contentArea.append('div').attr('id', 'activity-grid');
+
+            groupActivities.forEach(activity => {
+                activityGrid.append('div')
+                    .attr('class', 'activity-tile')
+                    .html(`<strong>${activity.data.name}</strong>${activity.data.deskripsi}`);
+            });
+        });
+    }
+    
+    // Rerun initialization on window resize
+    window.addEventListener('resize', () => {
+        d3.json(dataUrl).then(data => {
+            // Re-initialization logic to maintain state on resize
+            rootNode = d3.hierarchy(data);
+            let nodeIdCounter = 0;
+            rootNode.each(d => { d.data.id = nodeIdCounter++; });
+            
+            d3.select('#mini-map-svg').html(""); 
+            initMiniMap(rootNode.data); 
+            
+            const currentId = currentNode.data.id;
+            currentNode = rootNode.descendants().find(n => n.data.id === currentId);
+            render(currentNode);
+        });
+    });
+</script>
+</body>
+</html>
